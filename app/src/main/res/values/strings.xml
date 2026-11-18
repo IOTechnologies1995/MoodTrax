@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">MoodTrax</string>
+    <string name="tagline">Sonic resonance for every state of mind</string>
+    <string name="mood_menu_label">Current Mood</string>
+    <string name="preference_menu_label">Sound Direction</string>
+    <string name="preference_match">Match Mood</string>
+    <string name="preference_counter">Fight Mood</string>
+    <string name="platforms_available_on">Available on</string>
+    <string name="preview_badge">30s Preview</string>
+    <string name="now_playing_label">Now Playing</string>
+    <string name="back_to_studio">Back to Moods</string>
+    <string name="tap_to_play">Tap to preview</string>
+    <string name="loading_tracks">Tuning your frequency…</string>
+    <string name="retry_label">Retry</string>
+</resources>

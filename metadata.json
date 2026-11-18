@@ -1,0 +1,6 @@
+{
+  "name": "MoodTrax",
+  "description": "Minimalist dark-mode music discovery app that recommends tracks matching or countering your current mood, with live audio previews, platform availability, and rhythm-reactive wave visuals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
