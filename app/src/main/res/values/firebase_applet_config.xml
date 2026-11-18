@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-moodtrax-4ed69287-2f01-4e8d-9340-c17f35a5cfbc</string>
+    <string name="recaptcha_site_key" translatable="false">6LdEciUuAAAAAM7MPRec14YzlraEdzWcjWhV0tlZ</string>
+</resources>

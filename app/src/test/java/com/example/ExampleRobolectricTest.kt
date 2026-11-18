@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.MoodCatalog
 import com.example.model.Mood
+import com.example.model.MoodPlaylist
+import com.example.model.PlaylistMoodSummary
+import com.example.model.PlaylistTrackEntry
 import com.example.model.ResonancePreference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,5 +38,39 @@ class ExampleRobolectricTest {
         matchSeeds.map { it.query }.toSet() != counterSeeds.map { it.query }.toSet()
       )
     }
+  }
+
+  @Test
+  fun `playlist mood summary calculates majority and blended average mood`() {
+    val playlist = MoodPlaylist(id = "pl1", name = "Evening Mix", targetMoodId = Mood.CALM.id)
+
+    val emptySummary = PlaylistMoodSummary.compute(playlist, emptyList())
+    assertEquals(Mood.CALM, emptySummary.averageMood)
+    assertTrue(emptySummary.moodShares.isEmpty())
+
+    val majorityTracks = listOf(
+      PlaylistTrackEntry(id = "t1", trackId = "t1", title = "A", artist = "X", moodId = Mood.LATE_NIGHT.id, energyScore = 0.45, valenceScore = 0.42),
+      PlaylistTrackEntry(id = "t2", trackId = "t2", title = "B", artist = "Y", moodId = Mood.LATE_NIGHT.id, energyScore = 0.48, valenceScore = 0.40),
+      PlaylistTrackEntry(id = "t3", trackId = "t3", title = "C", artist = "Z", moodId = Mood.CALM.id, energyScore = 0.25, valenceScore = 0.65)
+    )
+    val majoritySummary = PlaylistMoodSummary.compute(playlist, majorityTracks)
+    assertEquals(Mood.LATE_NIGHT, majoritySummary.averageMood)
+    assertEquals(Mood.LATE_NIGHT, majoritySummary.moodShares.first().first)
+
+    // Equal split between Melancholic (low valence, low energy) and Euphoric (high valence, high energy) -> blends near Late Night / Calm centroid
+    val balancedTracks = listOf(
+      PlaylistTrackEntry(id = "t4", trackId = "t4", title = "D", artist = "X", moodId = Mood.MELANCHOLIC.id, energyScore = 0.30, valenceScore = 0.22),
+      PlaylistTrackEntry(id = "t5", trackId = "t5", title = "E", artist = "Y", moodId = Mood.EUPHORIC.id, energyScore = 0.82, valenceScore = 0.92)
+    )
+    val balancedSummary = PlaylistMoodSummary.compute(playlist, balancedTracks)
+    assertEquals(Mood.nearestMood(0.56f, 0.57f), balancedSummary.averageMood)
+  }
+
+  @Test
+  fun `mood fromId resolves case insensitively and falls back safely`() {
+    assertEquals(Mood.LATE_NIGHT, Mood.fromId("late_night"))
+    assertEquals(Mood.EUPHORIC, Mood.fromId("EUPHORIC"))
+    assertEquals(Mood.CALM, Mood.fromId("unknown_mood"))
+    assertEquals(Mood.CALM, Mood.fromId(null))
   }
 }

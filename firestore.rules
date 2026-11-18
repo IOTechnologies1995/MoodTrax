@@ -1,0 +1,177 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMoodId(moodId) {
+      return moodId in ['calm', 'melancholic', 'anxious', 'energized', 'euphoric', 'late_night'];
+    }
+
+    function isValidSavedSong(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+             data.album is string && data.album.size() <= 200 &&
+             data.genre is string && data.genre.size() <= 100 &&
+             (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 500)) &&
+             (!('previewUrl' in data) || (data.previewUrl is string && data.previewUrl.size() <= 500)) &&
+             (!('appleMusicUrl' in data) || (data.appleMusicUrl is string && data.appleMusicUrl.size() <= 500)) &&
+             data.durationMillis is int && data.durationMillis >= 0 &&
+             isValidMoodId(data.moodId) &&
+             data.moodConfidence is number && data.moodConfidence >= 0.0 && data.moodConfidence <= 1.0 &&
+             data.moodNote is string && data.moodNote.size() <= 300 &&
+             data.energyScore is number && data.energyScore >= 0.0 && data.energyScore <= 1.0 &&
+             data.valenceScore is number && data.valenceScore >= 0.0 && data.valenceScore <= 1.0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlaylist(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 240 &&
+             (!('targetMoodId' in data) || isValidMoodId(data.targetMoodId)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlaylistTrack(data, userId, playlistId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.playlistId is string &&
+             data.playlistId == playlistId &&
+             data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+             data.album is string && data.album.size() <= 200 &&
+             data.genre is string && data.genre.size() <= 100 &&
+             (!('artworkUrl' in data) || (data.artworkUrl is string && data.artworkUrl.size() <= 500)) &&
+             (!('previewUrl' in data) || (data.previewUrl is string && data.previewUrl.size() <= 500)) &&
+             (!('appleMusicUrl' in data) || (data.appleMusicUrl is string && data.appleMusicUrl.size() <= 500)) &&
+             data.durationMillis is int && data.durationMillis >= 0 &&
+             isValidMoodId(data.moodId) &&
+             data.moodNote is string && data.moodNote.size() <= 300 &&
+             data.energyScore is number && data.energyScore >= 0.0 && data.energyScore <= 1.0 &&
+             data.valenceScore is number && data.valenceScore >= 0.0 && data.valenceScore <= 1.0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/saved_songs/{songId} {
+      allow get: if isOwner(userId) && isValidId(songId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(songId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'trackId', 'title', 'artist', 'album', 'genre',
+                         'durationMillis', 'moodId', 'moodConfidence', 'moodNote',
+                         'energyScore', 'valenceScore', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'trackId', 'title', 'artist', 'album', 'genre',
+                         'artworkUrl', 'previewUrl', 'appleMusicUrl', 'durationMillis',
+                         'moodId', 'moodConfidence', 'moodNote', 'energyScore',
+                         'valenceScore', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidSavedSong(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(songId) &&
+                       isValidSavedSong(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().trackId == existing().trackId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'moodId', 'moodConfidence', 'moodNote', 'energyScore', 'valenceScore', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(songId);
+    }
+
+    match /users/{userId}/playlists/{playlistId} {
+      allow get: if isOwner(userId) && isValidId(playlistId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(playlistId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'description', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'description', 'targetMoodId', 'createdAt', 'updatedAt']) &&
+                       isValidPlaylist(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(playlistId) &&
+                       isValidPlaylist(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'description', 'targetMoodId', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(playlistId);
+
+      match /tracks/{trackEntryId} {
+        allow get: if isOwner(userId) && isValidId(playlistId) && isValidId(trackEntryId);
+        allow list: if isOwner(userId) && isValidId(playlistId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         isValidId(trackEntryId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'playlistId', 'trackId', 'title', 'artist', 'album', 'genre',
+                           'durationMillis', 'moodId', 'moodNote', 'energyScore', 'valenceScore',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'playlistId', 'trackId', 'title', 'artist', 'album', 'genre',
+                           'artworkUrl', 'previewUrl', 'appleMusicUrl', 'durationMillis',
+                           'moodId', 'moodNote', 'energyScore', 'valenceScore',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidPlaylistTrack(incoming(), userId, playlistId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/playlists/$(playlistId));
+
+        allow update: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         isValidId(trackEntryId) &&
+                         isValidPlaylistTrack(incoming(), userId, playlistId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().playlistId == existing().playlistId &&
+                         incoming().trackId == existing().trackId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'moodId', 'moodNote', 'energyScore', 'valenceScore', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(playlistId) && isValidId(trackEntryId);
+      }
+    }
+  }
+}

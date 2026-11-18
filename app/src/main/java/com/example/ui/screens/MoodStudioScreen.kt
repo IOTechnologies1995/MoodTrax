@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -11,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -24,12 +22,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,8 +38,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -61,7 +60,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -77,6 +75,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
@@ -111,201 +110,173 @@ import com.example.ui.theme.SurfaceElevated
 fun MoodStudioScreen(
     uiState: MoodTraxUiState,
     playbackState: PlaybackState,
+    savedTrackIds: Set<String>,
     onToggleMoodMenu: (Boolean) -> Unit,
     onSelectMood: (Mood) -> Unit,
     onSelectPreference: (ResonancePreference) -> Unit,
-    onTrackClick: (TrackItem) -> Unit,
-    onTrackPlayToggle: (TrackItem) -> Unit,
-    onMiniPlayerClick: () -> Unit,
-    onMiniPlayerTogglePlay: () -> Unit,
+    onTrackClick: (TrackItem, List<TrackItem>) -> Unit,
+    onTrackPlayToggle: (TrackItem, List<TrackItem>) -> Unit,
+    onToggleSave: (TrackItem, Mood) -> Unit,
+    onAddToPlaylist: (TrackItem, Mood) -> Unit,
     onRetry: () -> Unit,
+    bottomContentPadding: Dp,
     modifier: Modifier = Modifier
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = ObsidianBlack,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { innerPadding ->
-        Box(
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        MidnightPlum.copy(alpha = 0.28f),
+                        ObsidianBlack,
+                        MidnightCyan.copy(alpha = 0.16f)
+                    )
+                )
+            ),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MidnightPlum.copy(alpha = 0.28f),
-                            ObsidianBlack,
-                            MidnightCyan.copy(alpha = 0.16f)
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.TopCenter
+                .widthIn(max = 640.dp)
+                .statusBarsPadding()
         ) {
-            Column(
+            // Header + subtle reactive ambient wave
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 640.dp)
-                    .statusBarsPadding()
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
-                // Header + subtle reactive ambient wave
-                Box(
+                AmbientHeaderWave(
+                    moodFrequency = uiState.selectedMood.waveFrequency,
+                    isPlaying = playbackState.isPlaying,
+                    audioEnergy = playbackState.audioEnergy,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .height(54.dp)
+                        .align(Alignment.Center)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AmbientHeaderWave(
-                        moodFrequency = uiState.selectedMood.waveFrequency,
-                        isPlaying = playbackState.isPlaying,
-                        audioEnergy = playbackState.audioEnergy,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .align(Alignment.Center)
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = PureWhite
+                        )
+                        Text(
+                            text = stringResource(R.string.tagline),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MutedSilver
+                        )
+                    }
+                    Surface(
+                        color = SurfaceCard.copy(alpha = 0.85f),
+                        shape = CircleShape,
+                        border = BorderStroke(
+                            1.dp,
+                            if (playbackState.isPlaying) ElectricCyan.copy(alpha = 0.6f) else OutlineSubtle
+                        )
                     ) {
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                style = MaterialTheme.typography.displaySmall,
-                                color = PureWhite
-                            )
-                            Text(
-                                text = stringResource(R.string.tagline),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MutedSilver
-                            )
-                        }
-                        Surface(
-                            color = SurfaceCard.copy(alpha = 0.85f),
-                            shape = CircleShape,
-                            border = BorderStroke(
-                                1.dp,
-                                if (playbackState.isPlaying) ElectricCyan.copy(alpha = 0.6f) else OutlineSubtle
-                            )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Waves,
-                                    contentDescription = null,
-                                    tint = if (playbackState.isPlaying) ElectricCyan else SoftViolet,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = if (playbackState.isPlaying) "LIVE WAVE" else uiState.selectedMood.label.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (playbackState.isPlaying) MistCyan else PureWhite
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Waves,
+                                contentDescription = null,
+                                tint = if (playbackState.isPlaying) ElectricCyan else SoftViolet,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (playbackState.isPlaying) "LIVE WAVE" else uiState.selectedMood.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (playbackState.isPlaying) MistCyan else PureWhite
+                            )
                         }
                     }
                 }
+            }
 
-                // Primary Menu: Current Mood Selector + Quick Pills
-                MoodPrimaryMenuSection(
-                    selectedMood = uiState.selectedMood,
-                    isExpanded = uiState.isMoodMenuExpanded,
-                    onToggleMenu = onToggleMoodMenu,
-                    onSelectMood = onSelectMood
-                )
+            // Primary Menu: Current Mood Selector + Quick Pills
+            MoodPrimaryMenuSection(
+                selectedMood = uiState.selectedMood,
+                isExpanded = uiState.isMoodMenuExpanded,
+                onToggleMenu = onToggleMoodMenu,
+                onSelectMood = onSelectMood
+            )
 
-                Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-                // Secondary Menu: Fit Mood vs. Fight Mood
-                PreferenceSecondaryMenuSection(
-                    selectedMood = uiState.selectedMood,
-                    selectedPreference = uiState.selectedPreference,
-                    onSelectPreference = onSelectPreference
-                )
+            // Secondary Menu: Fit Mood vs. Fight Mood
+            PreferenceSecondaryMenuSection(
+                selectedMood = uiState.selectedMood,
+                selectedPreference = uiState.selectedPreference,
+                onSelectPreference = onSelectPreference
+            )
 
-                Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-                // Track Recommendations List
-                Box(modifier = Modifier.weight(1f)) {
-                    AnimatedContent(
-                        targetState = Triple(uiState.selectedMood, uiState.selectedPreference, uiState.tracksState),
-                        transitionSpec = {
-                            (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 16 })
-                                .togetherWith(fadeOut(tween(180)))
-                        },
-                        label = "tracksCrossfade"
-                    ) { (_, _, state) ->
-                        when (state) {
-                            is TracksUiState.Loading -> {
-                                LoadingTracksPlaceholder(mood = uiState.selectedMood)
-                            }
-                            is TracksUiState.Error -> {
-                                ErrorTracksState(
-                                    message = state.message,
-                                    onRetry = onRetry
-                                )
-                            }
-                            is TracksUiState.Success -> {
-                                val bottomInset = if (playbackState.currentTrack != null) 104.dp else 24.dp
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(
-                                        start = 20.dp,
-                                        end = 20.dp,
-                                        top = 4.dp,
-                                        bottom = bottomInset
-                                    ),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    items(
-                                        items = state.tracks,
-                                        key = { it.id }
-                                    ) { track ->
-                                        val isCurrent = playbackState.currentTrack?.id == track.id
-                                        val isPlayingThis = isCurrent && playbackState.isPlaying
-                                        val isBufferingThis = isCurrent && playbackState.isBuffering
-                                        TrackRecommendationCard(
-                                            track = track,
-                                            isSelected = isCurrent,
-                                            isPlaying = isPlayingThis,
-                                            isBuffering = isBufferingThis,
-                                            audioEnergy = playbackState.audioEnergy,
-                                            frequencyBands = playbackState.frequencyBands,
-                                            preference = uiState.selectedPreference,
-                                            onCardClick = { onTrackClick(track) },
-                                            onPlayButtonClick = { onTrackPlayToggle(track) }
-                                        )
-                                    }
+            // Track Recommendations List
+            Box(modifier = Modifier.weight(1f)) {
+                AnimatedContent(
+                    targetState = Triple(uiState.selectedMood, uiState.selectedPreference, uiState.tracksState),
+                    transitionSpec = {
+                        (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 16 })
+                            .togetherWith(fadeOut(tween(180)))
+                    },
+                    label = "tracksCrossfade"
+                ) { (_, _, state) ->
+                    when (state) {
+                        is TracksUiState.Loading -> {
+                            LoadingTracksPlaceholder(mood = uiState.selectedMood)
+                        }
+                        is TracksUiState.Error -> {
+                            ErrorTracksState(
+                                message = state.message,
+                                onRetry = onRetry
+                            )
+                        }
+                        is TracksUiState.Success -> {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = 20.dp,
+                                    end = 20.dp,
+                                    top = 4.dp,
+                                    bottom = bottomContentPadding
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(
+                                    items = state.tracks,
+                                    key = { it.id }
+                                ) { track ->
+                                    val isCurrent = playbackState.currentTrack?.id == track.id
+                                    val isPlayingThis = isCurrent && playbackState.isPlaying
+                                    val isBufferingThis = isCurrent && playbackState.isBuffering
+                                    val isSaved = savedTrackIds.contains(track.id)
+                                    TrackRecommendationCard(
+                                        track = track,
+                                        isSelected = isCurrent,
+                                        isPlaying = isPlayingThis,
+                                        isBuffering = isBufferingThis,
+                                        isSaved = isSaved,
+                                        audioEnergy = playbackState.audioEnergy,
+                                        frequencyBands = playbackState.frequencyBands,
+                                        preference = uiState.selectedPreference,
+                                        onCardClick = { onTrackClick(track, state.tracks) },
+                                        onPlayButtonClick = { onTrackPlayToggle(track, state.tracks) },
+                                        onToggleSave = { onToggleSave(track, uiState.selectedMood) },
+                                        onAddToPlaylist = { onAddToPlaylist(track, uiState.selectedMood) }
+                                    )
                                 }
                             }
-                        }
-                    }
-
-                    // Floating Mini-Player Bar
-                    this@Column.AnimatedVisibility(
-                        visible = playbackState.currentTrack != null,
-                        enter = slideInVertically(
-                            initialOffsetY = { it },
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.85f)
-                        ) + fadeIn(tween(220)),
-                        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(tween(180)),
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                    ) {
-                        playbackState.currentTrack?.let { current ->
-                            MiniPlayerBar(
-                                track = current,
-                                isPlaying = playbackState.isPlaying,
-                                isBuffering = playbackState.isBuffering,
-                                audioEnergy = playbackState.audioEnergy,
-                                frequencyBands = playbackState.frequencyBands,
-                                onOpenPlayer = onMiniPlayerClick,
-                                onTogglePlayPause = onMiniPlayerTogglePlay
-                            )
                         }
                     }
                 }
@@ -351,7 +322,6 @@ private fun MoodPrimaryMenuSection(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Interactive Primary Dropdown Menu Anchor
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -383,11 +353,7 @@ private fun MoodPrimaryMenuSection(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(DeepPlum, DeepCyan)
-                                )
-                            ),
+                            .background(Brush.linearGradient(listOf(DeepPlum, DeepCyan))),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -476,7 +442,6 @@ private fun MoodPrimaryMenuSection(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Quick-access Mood Chips
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -542,7 +507,6 @@ private fun PreferenceSecondaryMenuSection(
                 label = "preferenceIndicator"
             )
 
-            // Sliding Gradient Indicator
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffset)
@@ -648,11 +612,14 @@ private fun TrackRecommendationCard(
     isSelected: Boolean,
     isPlaying: Boolean,
     isBuffering: Boolean,
+    isSaved: Boolean,
     audioEnergy: Float,
     frequencyBands: List<Float>,
     preference: ResonancePreference,
     onCardClick: () -> Unit,
-    onPlayButtonClick: () -> Unit
+    onPlayButtonClick: () -> Unit,
+    onToggleSave: () -> Unit,
+    onAddToPlaylist: () -> Unit
 ) {
     val activeAccent = if (preference == ResonancePreference.MATCH) LuminousPurple else ElectricCyan
 
@@ -669,196 +636,155 @@ private fun TrackRecommendationCard(
             color = if (isSelected) activeAccent.copy(alpha = 0.75f) else OutlineSubtle
         )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Album Artwork with soft obsidian fallback
-            Box(
-                modifier = Modifier
-                    .size(62.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(listOf(MidnightPlum, MidnightCyan))
-                    ),
-                contentAlignment = Alignment.Center
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.MusicNote,
-                    contentDescription = null,
-                    tint = SoftViolet.copy(alpha = 0.7f),
-                    modifier = Modifier.size(26.dp)
-                )
-                if (!track.artworkUrl.isNullOrBlank()) {
-                    AsyncImage(
-                        model = track.artworkUrl,
-                        contentDescription = "${track.title} album art",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.linearGradient(listOf(MidnightPlum, MidnightCyan))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = SoftViolet.copy(alpha = 0.7f),
+                        modifier = Modifier.size(26.dp)
                     )
-                }
-                if (isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(ObsidianBlack.copy(alpha = 0.45f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        MiniWaveBars(
-                            isPlaying = isPlaying,
-                            audioEnergy = audioEnergy,
-                            frequencyBands = frequencyBands
+                    if (!track.artworkUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = track.artworkUrl,
+                            contentDescription = "${track.title} album art",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = PureWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${track.artist} · ${track.genre}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedSilver,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = track.moodNote,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isSelected) MistCyan else DimSlate,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                CompactPlatformStrip(platforms = track.platforms)
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            // Preview Play/Pause button (>= 48dp touch target)
-            Surface(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable { onPlayButtonClick() }
-                    .testTag("track_play_button_${track.id}"),
-                color = if (isSelected) activeAccent else SurfaceElevated,
-                shape = CircleShape,
-                border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.5f))
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    when {
-                        isBuffering -> {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = PureWhite,
-                                strokeWidth = 2.dp
-                            )
-                        }
-                        isPlaying -> {
-                            Icon(
-                                imageVector = Icons.Rounded.Pause,
-                                contentDescription = "Pause preview",
-                                tint = ObsidianBlack,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        else -> {
-                            Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Play preview",
-                                tint = PureWhite,
-                                modifier = Modifier.size(22.dp)
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(ObsidianBlack.copy(alpha = 0.45f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            MiniWaveBars(
+                                isPlaying = isPlaying,
+                                audioEnergy = audioEnergy,
+                                frequencyBands = frequencyBands
                             )
                         }
                     }
                 }
-            }
-        }
-    }
-}
 
-@Composable
-private fun MiniPlayerBar(
-    track: TrackItem,
-    isPlaying: Boolean,
-    isBuffering: Boolean,
-    audioEnergy: Float,
-    frequencyBands: List<Float>,
-    onOpenPlayer: () -> Unit,
-    onTogglePlayPause: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable { onOpenPlayer() }
-            .testTag("mini_player_bar"),
-        color = SurfaceElevated.copy(alpha = 0.96f),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(
-            width = 1.dp,
-            brush = Brush.horizontalGradient(listOf(LuminousPurple.copy(alpha = 0.7f), ElectricCyan.copy(alpha = 0.7f)))
-        ),
-        tonalElevation = 8.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            MiniWaveBars(
-                isPlaying = isPlaying,
-                audioEnergy = audioEnergy,
-                frequencyBands = frequencyBands
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = PureWhite,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${track.artist} · Tap for wave view",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MistCyan,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = PureWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${track.artist} · ${track.genre}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MutedSilver,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = track.moodNote,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isSelected) MistCyan else DimSlate,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { onPlayButtonClick() }
+                        .testTag("track_play_button_${track.id}"),
+                    color = if (isSelected) activeAccent else SurfaceElevated,
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, activeAccent.copy(alpha = 0.5f))
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        when {
+                            isBuffering -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = PureWhite,
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                            isPlaying -> {
+                                Icon(
+                                    imageVector = Icons.Rounded.Pause,
+                                    contentDescription = "Pause preview",
+                                    tint = ObsidianBlack,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            else -> {
+                                Icon(
+                                    imageVector = Icons.Rounded.PlayArrow,
+                                    contentDescription = "Play preview",
+                                    tint = PureWhite,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
-            IconButton(
-                onClick = onTogglePlayPause,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("mini_player_toggle")
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (isBuffering) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = ElectricCyan,
-                        strokeWidth = 2.dp
-                    )
-                } else {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = PureWhite
-                    )
+                CompactPlatformStrip(
+                    platforms = track.platforms,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleSave,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("discover_save_${track.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                            contentDescription = if (isSaved) "Remove saved song" else "Save song",
+                            tint = if (isSaved) ElectricCyan else MutedSilver,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = onAddToPlaylist,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("discover_playlist_${track.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            contentDescription = "Add to playlist",
+                            tint = SoftViolet,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
                 }
             }
         }

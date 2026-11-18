@@ -94,6 +94,40 @@ class MusicRepository {
         }
     }
 
+    suspend fun searchSongsByTitleAndArtist(
+        titleQuery: String,
+        bandOrArtistQuery: String
+    ): Result<List<TrackItem>> {
+        val combined = listOf(titleQuery.trim(), bandOrArtistQuery.trim())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        if (combined.isBlank()) {
+            return Result.failure(IllegalArgumentException("Enter a song title or band name to search."))
+        }
+
+        return runCatching {
+            val response = iTunesApi.searchSongs(term = combined, limit = 15)
+            val lowerArtist = bandOrArtistQuery.trim().lowercase()
+            val lowerTitle = titleQuery.trim().lowercase()
+
+            val mapped = response.results
+                .filter { !it.previewUrl.isNullOrBlank() }
+                .mapNotNull { it.toTrackItem(moodNote = "") }
+                .distinctBy { it.id }
+                .sortedByDescending { track ->
+                    var score = 0
+                    if (lowerTitle.isNotEmpty() && track.title.lowercase().contains(lowerTitle)) score += 2
+                    if (lowerArtist.isNotEmpty() && track.artist.lowercase().contains(lowerArtist)) score += 2
+                    score
+                }
+
+            if (mapped.isEmpty()) {
+                throw IllegalStateException("No matching playable tracks found for \"$combined\".")
+            }
+            mapped
+        }
+    }
+
     suspend fun enrichPlatformsForTrack(track: TrackItem): TrackItem {
         enrichedPlatformCache[track.id]?.let { cachedLinks ->
             return track.copy(platforms = cachedLinks, isPlatformEnriched = true)

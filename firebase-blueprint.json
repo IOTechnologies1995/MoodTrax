@@ -1,0 +1,124 @@
+{
+  "entities": {
+    "SavedSong": {
+      "title": "SavedSong",
+      "description": "A song saved by the user with its detected mood and audio profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "trackId": { "type": "string", "description": "Unique track identifier" },
+        "title": { "type": "string", "description": "Song title" },
+        "artist": { "type": "string", "description": "Band or artist name" },
+        "album": { "type": "string", "description": "Album or single name" },
+        "genre": { "type": "string", "description": "Primary music genre" },
+        "artworkUrl": { "type": "string", "description": "Optional album art URL" },
+        "previewUrl": { "type": "string", "description": "Optional 30s audio preview URL" },
+        "appleMusicUrl": { "type": "string", "description": "Optional Apple Music URL" },
+        "durationMillis": { "type": "integer", "description": "Track duration in milliseconds" },
+        "moodId": {
+          "type": "string",
+          "enum": ["calm", "melancholic", "anxious", "energized", "euphoric", "late_night"],
+          "description": "Mood category ID"
+        },
+        "moodConfidence": { "type": "number", "description": "AI classification confidence (0.0-1.0)" },
+        "moodNote": { "type": "string", "description": "Concise mood reasoning note" },
+        "energyScore": { "type": "number", "description": "Sonic energy score (0.0-1.0)" },
+        "valenceScore": { "type": "number", "description": "Emotional brightness score (0.0-1.0)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId",
+        "trackId",
+        "title",
+        "artist",
+        "album",
+        "genre",
+        "durationMillis",
+        "moodId",
+        "moodConfidence",
+        "moodNote",
+        "energyScore",
+        "valenceScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MoodPlaylist": {
+      "title": "MoodPlaylist",
+      "description": "A user-created playlist optionally anchored to a target mood.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "name": { "type": "string", "description": "Playlist name" },
+        "description": { "type": "string", "description": "Playlist description" },
+        "targetMoodId": {
+          "type": "string",
+          "enum": ["calm", "melancholic", "anxious", "energized", "euphoric", "late_night"],
+          "description": "Optional target mood ID"
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": ["userId", "name", "description", "createdAt", "updatedAt"]
+    },
+    "PlaylistTrackEntry": {
+      "title": "PlaylistTrackEntry",
+      "description": "A song entry inside a user playlist with mood metrics for average mood calculation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "playlistId": { "type": "string", "description": "Parent playlist document ID" },
+        "trackId": { "type": "string", "description": "Unique track identifier" },
+        "title": { "type": "string", "description": "Song title" },
+        "artist": { "type": "string", "description": "Band or artist name" },
+        "album": { "type": "string", "description": "Album or single name" },
+        "genre": { "type": "string", "description": "Primary music genre" },
+        "artworkUrl": { "type": "string", "description": "Optional album art URL" },
+        "previewUrl": { "type": "string", "description": "Optional 30s audio preview URL" },
+        "appleMusicUrl": { "type": "string", "description": "Optional Apple Music URL" },
+        "durationMillis": { "type": "integer", "description": "Track duration in milliseconds" },
+        "moodId": {
+          "type": "string",
+          "enum": ["calm", "melancholic", "anxious", "energized", "euphoric", "late_night"],
+          "description": "Mood category ID"
+        },
+        "moodNote": { "type": "string", "description": "Concise mood reasoning note" },
+        "energyScore": { "type": "number", "description": "Sonic energy score (0.0-1.0)" },
+        "valenceScore": { "type": "number", "description": "Emotional brightness score (0.0-1.0)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId",
+        "playlistId",
+        "trackId",
+        "title",
+        "artist",
+        "album",
+        "genre",
+        "durationMillis",
+        "moodId",
+        "moodNote",
+        "energyScore",
+        "valenceScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/saved_songs/{songId}": {
+      "schema": { "$ref": "#/entities/SavedSong" },
+      "description": "User's saved songs library with detected mood metadata"
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/MoodPlaylist" },
+      "description": "User's mood-based and custom playlists"
+    },
+    "/users/{userId}/playlists/{playlistId}/tracks/{trackEntryId}": {
+      "schema": { "$ref": "#/entities/PlaylistTrackEntry" },
+      "description": "Tracks belonging to a playlist for playback and average mood calculation"
+    }
+  }
+}

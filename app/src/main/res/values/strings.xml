@@ -12,4 +12,16 @@
     <string name="tap_to_play">Tap to preview</string>
     <string name="loading_tracks">Tuning your frequency…</string>
     <string name="retry_label">Retry</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_analyze">Analyze</string>
+    <string name="nav_library">Library</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign out</string>
+    <string name="search_title_hint">Song title (e.g. Nights)</string>
+    <string name="search_band_hint">Band or artist (e.g. Frank Ocean)</string>
+    <string name="detect_mood">Detect Mood</string>
+    <string name="save_song">Save Song</string>
+    <string name="saved_label">Saved</string>
+    <string name="add_to_playlist">Add to Playlist</string>
+    <string name="create_playlist">New Mood Playlist</string>
 </resources>
