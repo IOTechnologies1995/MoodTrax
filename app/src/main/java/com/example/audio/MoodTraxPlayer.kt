@@ -148,11 +148,15 @@ class MoodTraxPlayer(context: Context) {
     fun playTrack(track: TrackItem) {
         val url = track.previewUrl
         if (url.isNullOrBlank()) {
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+            spectrumProcessor.reset()
             _playbackState.update {
                 it.copy(
                     currentTrack = track,
                     isPlaying = false,
                     isBuffering = false,
+                    positionMs = 0L,
                     errorMessage = "No 30s audio preview provided for this track."
                 )
             }

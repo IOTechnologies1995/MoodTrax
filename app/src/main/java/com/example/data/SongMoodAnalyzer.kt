@@ -38,7 +38,7 @@ class SongMoodAnalyzer {
         )
     )
 
-    private val model by lazy {
+    private val primaryModel by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.8-flash",
             generationConfig = generationConfig {
@@ -48,50 +48,123 @@ class SongMoodAnalyzer {
         )
     }
 
+    private val fallbackFlashModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = moodSchema
+            }
+        )
+    }
+
+    private val fallbackLiteModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = "gemini-3.5-flash-lite",
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+            }
+        )
+    }
+
     suspend fun analyzeSongMood(track: TrackItem): Result<SongMoodAnalysis> {
         val prompt = buildString {
             append("Classify the emotional and sonic mood of this song.\n")
             append("Song Title: ${track.title}\n")
             append("Band / Artist: ${track.artist}\n")
-            if (track.album.isNotBlank()) append("Album: ${track.album}\n")
-            if (track.genre.isNotBlank()) append("Genre: ${track.genre}\n")
+            if (track.album.isNotBlank() && track.album != "Manual Entry") {
+                append("Album: ${track.album}\n")
+            }
+            if (track.genre.isNotBlank() && track.genre != "Custom Song") {
+                append("Genre: ${track.genre}\n")
+            }
             append("\nChoose the single best fitting mood from: ")
             append("calm, melancholic, anxious, energized, euphoric, late_night. ")
-            append("Return structured JSON with mood, confidence, energyScore, valenceScore, and a concise 1-sentence reasoning.")
+            append("Return ONLY valid JSON with keys: ")
+            append("mood (one of calm|melancholic|anxious|energized|euphoric|late_night), ")
+            append("confidence (number 0.0-1.0), ")
+            append("energyScore (number 0.0-1.0), ")
+            append("valenceScore (number 0.0-1.0), ")
+            append("reasoning (concise 1-sentence explanation under 140 characters).")
         }
 
-        return try {
-            val response = withTimeout(60_000L) {
-                model.generateContent(prompt)
-            }
-            val jsonText = response.text?.takeIf { it.isNotBlank() }
-                ?: return Result.failure(IllegalStateException("Gemini returned an empty mood analysis."))
+        val candidates = listOf(
+            "gemini-3.8-flash" to primaryModel,
+            "gemini-3.5-flash" to fallbackFlashModel,
+            "gemini-3.5-flash-lite" to fallbackLiteModel
+        )
 
-            val json = JSONObject(jsonText)
+        var lastError: Exception? = null
+        for ((modelName, model) in candidates) {
+            try {
+                val response = withTimeout(60_000L) {
+                    model.generateContent(prompt)
+                }
+                val rawText = response.text?.trim()?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("Model $modelName returned an empty mood analysis.")
+                return Result.success(parseMoodJson(rawText))
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Song mood analysis timed out on $modelName", e)
+                return Result.failure(
+                    IllegalStateException("Mood analysis timed out after 60 seconds. Please try again.", e)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Song mood analysis failed on $modelName: ${e::class.java.simpleName}: ${e.message}", e)
+                lastError = e
+                val msg = e.message.orEmpty().lowercase()
+                val shouldTryFallback = msg.contains("not found") ||
+                    msg.contains("not supported") ||
+                    msg.contains("404") ||
+                    msg.contains("schema") ||
+                    msg.contains("invalid argument") ||
+                    msg.contains("400") ||
+                    msg.contains("empty mood analysis")
+                if (!shouldTryFallback) {
+                    break
+                }
+            }
+        }
+
+        return Result.failure(
+            lastError ?: IllegalStateException("Mood analysis failed. Please try again.")
+        )
+    }
+
+    companion object {
+        fun parseMoodJson(rawText: String): SongMoodAnalysis {
+            val cleaned = rawText
+                .trim()
+                .removePrefix("```json")
+                .removePrefix("```")
+                .removeSuffix("```")
+                .trim()
+
+            val jsonStart = cleaned.indexOf('{')
+            val jsonEnd = cleaned.lastIndexOf('}')
+            val jsonSlice = if (jsonStart >= 0 && jsonEnd > jsonStart) {
+                cleaned.substring(jsonStart, jsonEnd + 1)
+            } else {
+                cleaned
+            }
+
+            val json = JSONObject(jsonSlice)
             val moodId = json.optString("mood", Mood.CALM.id)
             val confidence = json.optDouble("confidence", 0.85).toFloat().coerceIn(0f, 1f)
             val energyScore = json.optDouble("energyScore", 0.5).toFloat().coerceIn(0f, 1f)
             val valenceScore = json.optDouble("valenceScore", 0.5).toFloat().coerceIn(0f, 1f)
             val reasoning = json.optString("reasoning", "Mood derived from track instrumentation and tone.")
+                .ifBlank { "Mood derived from track instrumentation and tone." }
                 .take(260)
 
-            Result.success(
-                SongMoodAnalysis(
-                    mood = Mood.fromId(moodId),
-                    confidence = confidence,
-                    energyScore = energyScore,
-                    valenceScore = valenceScore,
-                    reasoning = reasoning
-                )
+            return SongMoodAnalysis(
+                mood = Mood.fromId(moodId),
+                confidence = confidence,
+                energyScore = energyScore,
+                valenceScore = valenceScore,
+                reasoning = reasoning
             )
-        } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Song mood analysis timed out", e)
-            Result.failure(IllegalStateException("Mood analysis timed out after 60 seconds. Please try again.", e))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "Song mood analysis failed", e)
-            Result.failure(e)
         }
     }
 }

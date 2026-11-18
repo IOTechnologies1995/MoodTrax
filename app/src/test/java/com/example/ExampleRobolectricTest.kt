@@ -3,12 +3,15 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.MoodCatalog
+import com.example.data.MusicRepository
+import com.example.data.SongMoodAnalyzer
 import com.example.model.Mood
 import com.example.model.MoodPlaylist
 import com.example.model.PlaylistMoodSummary
 import com.example.model.PlaylistTrackEntry
 import com.example.model.ResonancePreference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,5 +75,37 @@ class ExampleRobolectricTest {
     assertEquals(Mood.EUPHORIC, Mood.fromId("EUPHORIC"))
     assertEquals(Mood.CALM, Mood.fromId("unknown_mood"))
     assertEquals(Mood.CALM, Mood.fromId(null))
+  }
+
+  @Test
+  fun `manual track creation builds valid track with streaming search links`() {
+    val repo = MusicRepository()
+    val track = repo.createManualTrack("Midnight Rain", "The Echoes")
+    assertEquals("Midnight Rain", track.title)
+    assertEquals("The Echoes", track.artist)
+    assertTrue(track.id.startsWith("manual_"))
+    assertNull(track.previewUrl)
+    assertTrue(track.platforms.isNotEmpty())
+  }
+
+  @Test
+  fun `mood json parser handles clean and fenced json responses`() {
+    val raw = """
+      ```json
+      {
+        "mood": "late_night",
+        "confidence": 0.91,
+        "energyScore": 0.42,
+        "valenceScore": 0.35,
+        "reasoning": "Hazy synth pads and muted percussion evoke a quiet midnight drive."
+      }
+      ```
+    """.trimIndent()
+    val analysis = SongMoodAnalyzer.parseMoodJson(raw)
+    assertEquals(Mood.LATE_NIGHT, analysis.mood)
+    assertEquals(0.91f, analysis.confidence, 0.001f)
+    assertEquals(0.42f, analysis.energyScore, 0.001f)
+    assertEquals(0.35f, analysis.valenceScore, 0.001f)
+    assertTrue(analysis.reasoning.contains("midnight"))
   }
 }

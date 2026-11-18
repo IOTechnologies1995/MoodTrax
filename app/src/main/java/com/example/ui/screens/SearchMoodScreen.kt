@@ -102,6 +102,7 @@ fun SearchMoodScreen(
     onTitleChange: (String) -> Unit,
     onBandChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onAnalyzeManualSong: () -> Unit,
     onDetectMood: (String) -> Unit,
     onTrackClick: (TrackItem, List<TrackItem>) -> Unit,
     onTrackPlayToggle: (TrackItem, List<TrackItem>) -> Unit,
@@ -260,6 +261,35 @@ fun SearchMoodScreen(
                         Text(
                             text = "Search & Analyze Mood",
                             style = MaterialTheme.typography.titleSmall
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            keyboardController?.hide()
+                            onAnalyzeManualSong()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MistCyan
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .testTag("analyze_manual_song_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Analyze Entered Song Directly",
+                            style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
@@ -502,29 +532,31 @@ private fun SearchAnalyzedTrackCard(
                     )
                 }
 
-                Surface(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { onPlayToggle() },
-                    color = if (isCurrent) ElectricCyan else SurfaceElevated,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.45f))
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (isBuffering) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                color = ObsidianBlack,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) "Pause" else "Play preview",
-                                tint = if (isCurrent) ObsidianBlack else PureWhite,
-                                modifier = Modifier.size(20.dp)
-                            )
+                if (!track.previewUrl.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable { onPlayToggle() },
+                        color = if (isCurrent) ElectricCyan else SurfaceElevated,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, ElectricCyan.copy(alpha = 0.45f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isBuffering) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = ObsidianBlack,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                    contentDescription = if (isPlaying) "Pause" else "Play preview",
+                                    tint = if (isCurrent) ObsidianBlack else PureWhite,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }

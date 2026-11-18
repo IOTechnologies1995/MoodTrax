@@ -318,8 +318,10 @@ fun AuthenticatedMoodTraxApp(currentUserId: String) {
                                 onTitleChange = viewModel::updateSearchTitle,
                                 onBandChange = viewModel::updateSearchBand,
                                 onSearch = viewModel::searchSongsAndDetectMood,
+                                onAnalyzeManualSong = viewModel::analyzeManualSong,
                                 onDetectMood = viewModel::analyzeTrackMood,
                                 onTrackClick = { track, queue ->
+                                    viewModel.analyzeTrackMood(track.id)
                                     viewModel.playTrack(track, queue)
                                     navController.navigate(ROUTE_PLAYER) { launchSingleTop = true }
                                 },

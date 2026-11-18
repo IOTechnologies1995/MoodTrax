@@ -98,7 +98,9 @@ class MusicRepository {
         titleQuery: String,
         bandOrArtistQuery: String
     ): Result<List<TrackItem>> {
-        val combined = listOf(titleQuery.trim(), bandOrArtistQuery.trim())
+        val cleanTitle = titleQuery.trim()
+        val cleanArtist = bandOrArtistQuery.trim()
+        val combined = listOf(cleanTitle, cleanArtist)
             .filter { it.isNotBlank() }
             .joinToString(" ")
         if (combined.isBlank()) {
@@ -107,25 +109,52 @@ class MusicRepository {
 
         return runCatching {
             val response = iTunesApi.searchSongs(term = combined, limit = 15)
-            val lowerArtist = bandOrArtistQuery.trim().lowercase()
-            val lowerTitle = titleQuery.trim().lowercase()
+            val lowerArtist = cleanArtist.lowercase()
+            val lowerTitle = cleanTitle.lowercase()
 
             val mapped = response.results
-                .filter { !it.previewUrl.isNullOrBlank() }
-                .mapNotNull { it.toTrackItem(moodNote = "") }
+                .mapNotNull { it.toTrackItem(moodNote = "", requirePreview = false) }
                 .distinctBy { it.id }
                 .sortedByDescending { track ->
                     var score = 0
-                    if (lowerTitle.isNotEmpty() && track.title.lowercase().contains(lowerTitle)) score += 2
-                    if (lowerArtist.isNotEmpty() && track.artist.lowercase().contains(lowerArtist)) score += 2
+                    if (!track.previewUrl.isNullOrBlank()) score += 1
+                    if (lowerTitle.isNotEmpty() && track.title.lowercase().contains(lowerTitle)) score += 3
+                    if (lowerArtist.isNotEmpty() && track.artist.lowercase().contains(lowerArtist)) score += 3
                     score
                 }
 
-            if (mapped.isEmpty()) {
-                throw IllegalStateException("No matching playable tracks found for \"$combined\".")
-            }
             mapped
         }
+    }
+
+    fun createManualTrack(titleQuery: String, bandOrArtistQuery: String): TrackItem {
+        val cleanTitle = titleQuery.trim().ifBlank { bandOrArtistQuery.trim() }.ifBlank { "Untitled Song" }
+        val cleanArtist = bandOrArtistQuery.trim().ifBlank { "Unknown Artist" }
+        val slug = "${cleanTitle.lowercase()}_${cleanArtist.lowercase()}"
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .take(80)
+            .ifBlank { System.currentTimeMillis().toString() }
+        val manualId = "manual_$slug"
+
+        return TrackItem(
+            id = manualId,
+            title = cleanTitle,
+            artist = cleanArtist,
+            album = "Manual Entry",
+            genre = "Custom Song",
+            artworkUrl = null,
+            previewUrl = null,
+            appleMusicUrl = null,
+            durationMillis = 0L,
+            moodNote = "",
+            platforms = buildDefaultPlatformLinks(
+                title = cleanTitle,
+                artist = cleanArtist,
+                appleMusicUrl = null
+            ),
+            isPlatformEnriched = false
+        )
     }
 
     suspend fun enrichPlatformsForTrack(track: TrackItem): TrackItem {
@@ -160,11 +189,15 @@ class MusicRepository {
         return track.copy(platforms = enriched, isPlatformEnriched = true)
     }
 
-    private fun ITunesTrackDto.toTrackItem(moodNote: String): TrackItem? {
+    private fun ITunesTrackDto.toTrackItem(
+        moodNote: String,
+        requirePreview: Boolean = true
+    ): TrackItem? {
         val idStr = trackId?.toString() ?: return null
         val name = trackName?.takeIf { it.isNotBlank() } ?: return null
         val artist = artistName?.takeIf { it.isNotBlank() } ?: "Unknown Artist"
-        val preview = previewUrl?.takeIf { it.isNotBlank() } ?: return null
+        val preview = previewUrl?.takeIf { it.isNotBlank() }
+        if (requirePreview && preview == null) return null
         val highResArt = artworkUrl100
             ?.replace("100x100bb", "600x600bb")
             ?.replace("100x100", "600x600")

@@ -219,28 +219,43 @@ class MoodTraxViewModel(
         searchJob = viewModelScope.launch {
             _uiState.update { it.copy(searchState = SearchMoodUiState.Searching) }
             val result = musicRepository.searchSongsByTitleAndArtist(title, band)
-            result.fold(
-                onSuccess = { tracks ->
-                    val initialItems = tracks.mapIndexed { index, track ->
-                        AnalyzedSearchTrack(track = track, isAnalyzing = index == 0)
-                    }
-                    _uiState.update { it.copy(searchState = SearchMoodUiState.Results(initialItems)) }
-                    // Automatically detect mood for top result using Gemini via Firebase AI Logic
-                    tracks.firstOrNull()?.let { topTrack ->
-                        analyzeTrackMood(topTrack.id)
-                    }
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            searchState = SearchMoodUiState.Error(
-                                error.message ?: "Could not search songs right now."
-                            )
-                        )
-                    }
-                }
+            val catalogTracks = result.getOrElse { emptyList() }
+            val tracks = if (catalogTracks.isNotEmpty()) {
+                catalogTracks
+            } else {
+                listOf(musicRepository.createManualTrack(title, band))
+            }
+
+            val initialItems = tracks.mapIndexed { index, track ->
+                AnalyzedSearchTrack(track = track, isAnalyzing = index == 0)
+            }
+            _uiState.update { it.copy(searchState = SearchMoodUiState.Results(initialItems)) }
+            tracks.firstOrNull()?.let { topTrack ->
+                analyzeTrackMood(topTrack.id)
+            }
+        }
+    }
+
+    fun analyzeManualSong() {
+        val title = _uiState.value.searchTitleQuery.trim()
+        val band = _uiState.value.searchBandQuery.trim()
+        if (title.isBlank() && band.isBlank()) {
+            _uiState.update {
+                it.copy(searchState = SearchMoodUiState.Error("Enter a song title, band name, or both."))
+            }
+            return
+        }
+
+        searchJob?.cancel()
+        val manualTrack = musicRepository.createManualTrack(title, band)
+        _uiState.update {
+            it.copy(
+                searchState = SearchMoodUiState.Results(
+                    listOf(AnalyzedSearchTrack(track = manualTrack, isAnalyzing = true))
+                )
             )
         }
+        analyzeTrackMood(manualTrack.id)
     }
 
     fun analyzeTrackMood(trackId: String) {
@@ -268,7 +283,7 @@ class MoodTraxViewModel(
                     updateSearchItem(trackId) {
                         it.copy(
                             isAnalyzing = false,
-                            analysisError = error.message ?: "Mood analysis failed."
+                            analysisError = error.localizedMessage ?: error.message ?: "Mood analysis failed."
                         )
                     }
                 }
