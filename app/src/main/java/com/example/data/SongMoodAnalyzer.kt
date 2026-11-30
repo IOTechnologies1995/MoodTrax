@@ -38,7 +38,7 @@ class SongMoodAnalyzer {
         )
     )
 
-    private val primaryModel by lazy {
+    private val advancedModel by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.8-flash",
             generationConfig = generationConfig {
@@ -58,7 +58,7 @@ class SongMoodAnalyzer {
         )
     }
 
-    private val fallbackLiteModel by lazy {
+    private val primaryModel by lazy {
         Firebase.ai.generativeModel(
             modelName = "gemini-3.5-flash-lite",
             generationConfig = generationConfig {
@@ -89,32 +89,36 @@ class SongMoodAnalyzer {
         }
 
         val candidates = listOf(
-            "gemini-3.8-flash" to primaryModel,
-            "gemini-3.5-flash" to fallbackFlashModel,
-            "gemini-3.5-flash-lite" to fallbackLiteModel
+            "gemini-3.5-flash-lite" to { primaryModel },
+            "gemini-3.5-flash" to { fallbackFlashModel },
+            "gemini-3.8-flash" to { advancedModel }
         )
 
         var lastError: Exception? = null
         for ((modelName, model) in candidates) {
             try {
-                val response = withTimeout(60_000L) {
-                    model.generateContent(prompt)
+                val response = withTimeout(25_000L) {
+                    model().generateContent(prompt)
                 }
                 val rawText = response.text?.trim()?.takeIf { it.isNotBlank() }
                     ?: throw IllegalStateException("Model $modelName returned an empty mood analysis.")
                 return Result.success(parseMoodJson(rawText))
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Song mood analysis timed out on $modelName", e)
-                return Result.failure(
-                    IllegalStateException("Mood analysis timed out after 60 seconds. Please try again.", e)
-                )
+                lastError = IllegalStateException("Mood analysis timed out. Please try again.", e)
+                continue
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Song mood analysis failed on $modelName: ${e::class.java.simpleName}: ${e.message}", e)
                 lastError = e
                 val msg = e.message.orEmpty().lowercase()
-                val shouldTryFallback = msg.contains("not found") ||
+                val shouldTryFallback = msg.contains("high demand") ||
+                    msg.contains("overloaded") || msg.contains("unavailable") ||
+                    msg.contains("503") || msg.contains("429") ||
+                    msg.contains("quota") || msg.contains("resource exhausted") ||
+                    msg.contains("resource_exhausted") || msg.contains("too many requests") ||
+                    msg.contains("not found") ||
                     msg.contains("not supported") ||
                     msg.contains("404") ||
                     msg.contains("schema") ||
